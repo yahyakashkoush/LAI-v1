@@ -1,0 +1,165 @@
+name: iOS CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  build-and-test:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Setup Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+        
+    - name: Cache derived data
+      uses: actions/cache@v3
+      with:
+        path: ~/Library/Developer/Xcode/DerivedData
+        key: ${{ runner.os }}-derived-data-${{ hashFiles('**/*.xcodeproj') }}
+        restore-keys: |
+          ${{ runner.os }}-derived-data-
+          
+    - name: Create APIKeys.swift from template
+      run: |
+        cp "APIKeys.swift.example" "LAI v1/APIKeys.swift"
+        # Replace with dummy keys for CI
+        sed -i '' 's/YOUR_GEMINI_API_KEY_HERE/dummy_gemini_key_for_ci/g' "LAI v1/APIKeys.swift"
+        sed -i '' 's/YOUR_MISTRAL_API_KEY_HERE/dummy_mistral_key_for_ci/g' "LAI v1/APIKeys.swift"
+        sed -i '' 's/YOUR_OPENROUTER_API_KEY_HERE/dummy_openrouter_key_for_ci/g' "LAI v1/APIKeys.swift"
+        
+    - name: Build project
+      run: |
+        xcodebuild -project "LAI v1.xcodeproj" \
+                   -scheme "LAI v1" \
+                   -destination "platform=iOS Simulator,name=iPhone 14" \
+                   -configuration Debug \
+                   build
+                   
+    - name: Run tests
+      run: |
+        xcodebuild -project "LAI v1.xcodeproj" \
+                   -scheme "LAI v1" \
+                   -destination "platform=iOS Simulator,name=iPhone 14" \
+                   -configuration Debug \
+                   test
+                   
+    - name: Archive build artifacts
+      if: success()
+      uses: actions/upload-artifact@v3
+      with:
+        name: build-artifacts
+        path: |
+          ~/Library/Developer/Xcode/DerivedData/**/Build/Products/Debug-iphonesimulator/
+        retention-days: 7
+
+  code-quality:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Setup Xcode
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+        
+    - name: Install SwiftLint
+      run: |
+        brew install swiftlint
+        
+    - name: Run SwiftLint
+      run: |
+        swiftlint --config .swiftlint.yml || true
+        
+    - name: Check for TODO/FIXME comments
+      run: |
+        echo "Checking for TODO/FIXME comments..."
+        find . -name "*.swift" -exec grep -Hn "TODO\|FIXME" {} \; || true
+
+  security-check:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Check for hardcoded secrets
+      run: |
+        echo "Checking for potential hardcoded secrets..."
+        # Check for API keys that might have been accidentally committed
+        if grep -r "sk-" . --include="*.swift" --exclude="*.example"; then
+          echo "⚠️  Potential API key found!"
+          exit 1
+        fi
+        
+        if grep -r "AIza" . --include="*.swift" --exclude="*.example"; then
+          echo "⚠️  Potential Google API key found!"
+          exit 1
+        fi
+        
+        echo "✅ No hardcoded secrets detected"
+        
+    - name: Verify APIKeys.swift is not committed
+      run: |
+        if [ -f "LAI v1/APIKeys.swift" ]; then
+          echo "⚠️  APIKeys.swift should not be committed!"
+          exit 1
+        fi
+        echo "✅ APIKeys.swift is properly excluded"
+
+  documentation:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      
+    - name: Check README
+      run: |
+        if [ ! -f "README.md" ]; then
+          echo "❌ README.md is missing"
+          exit 1
+        fi
+        echo "✅ README.md exists"
+        
+    - name: Check LICENSE
+      run: |
+        if [ ! -f "LICENSE" ]; then
+          echo "❌ LICENSE file is missing"
+          exit 1
+        fi
+        echo "✅ LICENSE file exists"
+        
+    - name: Check CONTRIBUTING
+      run: |
+        if [ ! -f "CONTRIBUTING.md" ]; then
+          echo "❌ CONTRIBUTING.md is missing"
+          exit 1
+        fi
+        echo "✅ CONTRIBUTING.md exists"
+
+  notify:
+    runs-on: ubuntu-latest
+    needs: [build-and-test, code-quality, security-check, documentation]
+    if: always()
+    
+    steps:
+    - name: Notify build status
+      run: |
+        if [ "${{ needs.build-and-test.result }}" == "success" ] && \
+           [ "${{ needs.code-quality.result }}" == "success" ] && \
+           [ "${{ needs.security-check.result }}" == "success" ] && \
+           [ "${{ needs.documentation.result }}" == "success" ]; then
+          echo "🎉 All checks passed successfully!"
+        else
+          echo "❌ Some checks failed. Please review the logs."
+        fi

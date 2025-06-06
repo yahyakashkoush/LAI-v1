@@ -1,0 +1,98 @@
+import Foundation
+
+// MARK: - API Keys Configuration
+// Copy this file to APIKeys.swift and add your actual API keys
+// Never commit APIKeys.swift to version control
+
+struct APIKeys {
+    // MARK: - AI Service API Keys
+    
+    /// Google Gemini API Key
+    /// Get your key from: https://makersuite.google.com/app/apikey
+    static let geminiAPIKey = "YOUR_GEMINI_API_KEY_HERE"
+    
+    /// Mistral AI API Key
+    /// Get your key from: https://console.mistral.ai/
+    static let mistralAPIKey = "YOUR_MISTRAL_API_KEY_HERE"
+    
+    /// OpenRouter API Key
+    /// Get your key from: https://openrouter.ai/keys
+    static let openRouterAPIKey = "YOUR_OPENROUTER_API_KEY_HERE"
+    
+    // MARK: - Validation Methods
+    
+    /// Validates if all required API keys are configured
+    static func validateKeys() -> Bool {
+        return !geminiAPIKey.isEmpty && geminiAPIKey != "YOUR_GEMINI_API_KEY_HERE" ||
+               !mistralAPIKey.isEmpty && mistralAPIKey != "YOUR_MISTRAL_API_KEY_HERE" ||
+               !openRouterAPIKey.isEmpty && openRouterAPIKey != "YOUR_OPENROUTER_API_KEY_HERE"
+    }
+    
+    /// Returns the count of valid API keys
+    static func validKeyCount() -> Int {
+        var count = 0
+        
+        if !geminiAPIKey.isEmpty && geminiAPIKey != "YOUR_GEMINI_API_KEY_HERE" {
+            count += 1
+        }
+        
+        if !mistralAPIKey.isEmpty && mistralAPIKey != "YOUR_MISTRAL_API_KEY_HERE" {
+            count += 1
+        }
+        
+        if !openRouterAPIKey.isEmpty && openRouterAPIKey != "YOUR_OPENROUTER_API_KEY_HERE" {
+            count += 1
+        }
+        
+        return count
+    }
+    
+    /// Checks if a specific AI service key is valid
+    static func isKeyValid(for service: AIModelType) -> Bool {
+        switch service {
+        case .gemini:
+            return !geminiAPIKey.isEmpty && geminiAPIKey != "YOUR_GEMINI_API_KEY_HERE"
+        case .mistral:
+            return !mistralAPIKey.isEmpty && mistralAPIKey != "YOUR_MISTRAL_API_KEY_HERE"
+        case .openRouter:
+            return !openRouterAPIKey.isEmpty && openRouterAPIKey != "YOUR_OPENROUTER_API_KEY_HERE"
+        }
+    }
+    
+    /// Gets the API key for a specific service
+    static func getKey(for service: AIModelType) -> String? {
+        switch service {
+        case .gemini:
+            return isKeyValid(for: .gemini) ? geminiAPIKey : nil
+        case .mistral:
+            return isKeyValid(for: .mistral) ? mistralAPIKey : nil
+        case .openRouter:
+            return isKeyValid(for: .openRouter) ? openRouterAPIKey : nil
+        }
+    }
+}
+
+// MARK: - Setup Instructions
+/*
+ 
+ SETUP INSTRUCTIONS:
+ 
+ 1. Copy this file to APIKeys.swift:
+    cp APIKeys.swift.example APIKeys.swift
+ 
+ 2. Get your API keys from the respective services:
+    - Gemini: https://makersuite.google.com/app/apikey
+    - Mistral: https://console.mistral.ai/
+    - OpenRouter: https://openrouter.ai/keys
+ 
+ 3. Replace the placeholder values with your actual API keys
+ 
+ 4. Make sure APIKeys.swift is in your .gitignore file
+ 
+ SECURITY NOTES:
+ - Never commit your actual API keys to version control
+ - Keep your API keys secure and don't share them
+ - Consider using environment variables for production builds
+ - Regularly rotate your API keys for security
+ 
+ */
